@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StegShield</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="title-group">
+          <div class="emblem" aria-hidden="true">S</div>
+          <div>
+            <h1>StegShield</h1>
+            <p class="subtitle">Steganography Analyzer</p>
+          </div>
+        </div>
+        <div class="topbar-controls">
+          <button
+            id="health-pill"
+            class="health-pill is-checking"
+            type="button"
+            title="Check FastAPI /health"
+          >
+            <span class="dot" aria-hidden="true"></span>
+            <span id="health-label">Checking…</span>
+          </button>
+          <button
+            id="open-dashboard-btn"
+            class="btn btn-outline"
+            type="button"
+            title="Open web dashboard in a new tab"
+          >
+            Open Dashboard ↗
+          </button>
+        </div>
+      </header>
+
+      <section class="config-row" aria-label="FastAPI Endpoint Configuration">
+        <label class="visually-hidden" for="api-url-input">FastAPI Endpoint URL</label>
+        <div class="url-input-wrap">
+          <span class="url-prefix">API</span>
+          <input
+            id="api-url-input"
+            type="url"
+            value="http://127.0.0.1:8000"
+            placeholder="http://127.0.0.1:8000"
+            spellcheck="false"
+            autocomplete="off"
+          />
+        </div>
+        <button id="save-api-url-btn" class="btn btn-muted" type="button">Save</button>
+      </section>
+
+      <main class="content">
+        <section class="input-panel" aria-label="Image Acquisition">
+          <div
+            id="drop-zone"
+            class="drop-zone"
+            role="button"
+            tabindex="0"
+            aria-label="Upload or drag and drop an image"
+          >
+            <input id="file-input" type="file" accept="image/*" hidden />
+            <div class="drop-title">Drop an image here or <span class="browse-link">browse</span></div>
+            <div class="drop-sub">Exact file bytes sent to /analyze (PNG, JPG, WebP, BMP)</div>
+          </div>
+
+          <div class="page-scan-bar">
+            <button id="scan-page-btn" class="btn btn-primary" type="button">
+              Scan Page Images
+            </button>
+            <span id="page-scan-status" class="scan-hint">
+              Or right-click any image on a page
+            </span>
+          </div>
+
+          <div id="gallery-section" class="gallery-wrap hidden">
+            <div class="gallery-head">
+              <span id="gallery-count" class="label-caps">Extracted Images</span>
+              <button id="close-gallery-btn" class="link-btn" type="button">Hide</button>
+            </div>
+            <div id="thumbnail-gallery" class="thumb-grid" role="list"></div>
+          </div>
+        </section>
+
+        <div id="status-banner" class="banner hidden" role="status" aria-live="polite">
+          <span id="status-spinner" class="spinner hidden" aria-hidden="true"></span>
+          <span id="status-text"></span>
+        </div>
+
+        <section id="results-panel" class="results hidden" aria-label="Scan Results">
+          <div class="results-head">
+            <div class="source-summary">
+              <span id="result-source-badge" class="tag">upload</span>
+              <span id="result-filename" class="filename"></span>
+            </div>
+            <div class="meta-actions">
+              <span id="result-timestamp" class="timestamp"></span>
+              <button id="clear-result-btn" class="link-btn" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="risk-header">
+              <span class="label-caps">Risk Score</span>
+              <span id="risk-level-badge" class="risk-badge level-low">Low</span>
+            </div>
+            <div class="risk-score-row">
+              <strong id="risk-score-value" class="risk-number">0.0%</strong>
+            </div>
+            <div
+              id="risk-meter-track"
+              class="meter-track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div id="risk-meter-fill" class="meter-fill level-low"></div>
+              <span class="meter-mark mark-40" aria-hidden="true"></span>
+              <span class="meter-mark mark-75" aria-hidden="true"></span>
+            </div>
+            <p class="risk-legend">
+              Low &lt; 40% · Medium 40–75% · High ≥ 75% (val-calibrated)
+            </p>
+          </div>
+
+          <div class="panel-section">
+            <div class="family-line">
+              <span class="label-caps">Predicted Embedding Family</span>
+              <div class="family-right">
+                <span id="embedding-family" class="family-name">—</span>
+                <span id="family-confidence" class="confidence-pill hidden"></span>
+              </div>
+            </div>
+            <p id="tile-coverage-line" class="tile-line">
+              Full-image scan: — · Hot tile: —
+            </p>
+          </div>
+
+          <div class="panel-section stats-section" aria-label="Forensic Statistics">
+            <div class="stats-grid">
+              <div class="stat-item" title="Chi-Square LSB attack p-value">
+                <span class="stat-k">Chi-Sq p</span>
+                <span id="stat-chisq" class="stat-v">—</span>
+              </div>
+              <div class="stat-item" title="Pairs of Values (PoV) parity metric">
+                <span class="stat-k">PoV Parity</span>
+                <span id="stat-pov" class="stat-v">—</span>
+              </div>
+              <div class="stat-item" title="Regular-Singular (RS) steganalysis estimate">
+                <span class="stat-k">RS Est</span>
+                <span id="stat-rs" class="stat-v">—</span>
+              </div>
+              <div class="stat-item" title="Spatial texture complexity">
+                <span class="stat-k">Texture</span>
+                <span id="stat-texture" class="stat-v">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-row">
+              <span class="label-caps">Original vs. Grad-CAM Heatmap</span>
+              <span class="micro-note">Click image to enlarge</span>
+            </div>
+            <div class="visual-compare">
+              <figure class="visual-box">
+                <div class="viewport">
+                  <img id="original-img" class="visual-img hidden" alt="Original image" />
+                  <span id="original-placeholder" class="empty-label">No preview</span>
+                </div>
+                <figcaption>Original</figcaption>
+              </figure>
+              <figure class="visual-box">
+                <div class="viewport">
+                  <img id="heatmap-img" class="visual-img hidden" alt="Grad-CAM heatmap" />
+                  <span id="heatmap-placeholder" class="empty-label">No heatmap</span>
+                </div>
+                <figcaption>Grad-CAM Heatmap</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-row">
+              <span class="label-caps">Extracted Payload Preview</span>
+              <span id="payload-meta" class="micro-note"></span>
+            </div>
+            <pre id="payload-preview" class="terminal-box is-empty">No printable payload extracted.</pre>
+            <div id="ioc-badges" class="ioc-list" aria-label="Detected IOCs"></div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-row">
+              <span class="label-caps">Recommended Forensic Command</span>
+              <button id="copy-command-btn" class="link-btn" type="button">Copy</button>
+            </div>
+            <pre id="forensic-command" class="terminal-box cmd-box">—</pre>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Image Zoom">
+      <div class="lightbox-card">
+        <div class="lightbox-head">
+          <span id="lightbox-caption" class="label-caps"></span>
+          <button id="lightbox-close" class="btn btn-muted" type="button">Close</button>
+        </div>
+        <div class="lightbox-body">
+          <img id="lightbox-img" class="lightbox-img" alt="Zoomed preview" />
+        </div>
+      </div>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
