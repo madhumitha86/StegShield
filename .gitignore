@@ -1,0 +1,32 @@
+# Image files
+*.png
+*.jpg
+*.jpeg
+*.pgm
+*.ppm
+*.bmp
+*.tif
+*.tiff
+*.webp
+
+# Keep committed evaluation & gap comparison plots
+!artifacts/psnr_vs_auc.png
+!artifacts/gap_comparison.png
+
+# Datasets & preprocessed image caches
+data/raw/
+data/published/
+data/preprocessed/
+
+# Large model artifacts & runtime scan state
+artifacts/efficientnet_b2_stegshield.pth
+artifacts/residual_ml_model.joblib
+artifacts/scan_history.db
+artifacts/scan_captures/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
