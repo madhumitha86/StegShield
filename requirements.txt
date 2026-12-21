@@ -1,0 +1,29 @@
+# Core scientific computing & data processing
+numpy
+pandas
+scipy
+scikit-learn
+scikit-image
+opencv-python-headless
+pillow
+joblib
+tqdm
+
+# Deep learning & explainability
+timm
+torch
+torchvision
+grad-cam
+
+# API & web service
+fastapi
+uvicorn
+python-multipart
+
+# Visualization
+matplotlib
+seaborn
+
+# Testing
+pytest
+httpx
