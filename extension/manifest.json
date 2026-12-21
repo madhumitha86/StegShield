@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "StegShield",
+  "version": "1.0.0",
+  "description": "Detect steganographic payloads, inspect forensic statistics, and visualize Grad-CAM heatmaps on web images.",
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8000/*",
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "StegShield"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
