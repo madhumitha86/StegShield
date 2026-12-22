@@ -1079,7 +1079,7 @@ async def analyze_image(
     raw_stego_prob = _extract_raw_stego_prob(heatmap_output, class_probs, clean_label)
     risk_score, risk_level = _map_calibrated_risk_score(raw_stego_prob, state.thresholds)
 
-    predicted_family = heatmap_output.get("predicted_family") or heatmap_output.get("predicted_class")
+    predicted_family = heatmap_output.get("predicted_family") or heatmap_output.get("class_name") or heatmap_output.get("predicted_class")
     if not predicted_family and class_probs:
         predicted_family = max(class_probs.items(), key=lambda item: item[1])[0]
     predicted_family = str(predicted_family or "Unknown")
@@ -1200,14 +1200,38 @@ def _persist_scan(
     if state.scan_store is None:
         state.scan_store = _init_scan_store()
 
+    ta = record.get("tile_analysis") if isinstance(record.get("tile_analysis"), dict) else {}
+    fm = dict(record.get("forensic_metrics") or {})
+    if ta:
+        fm.setdefault("tiles_scanned", ta.get("tiles_scanned"))
+        if ta.get("hot_tile_bbox") is not None:
+            fm.setdefault("hot_region", str(ta.get("hot_tile_bbox")))
+        fm.setdefault("cnn_max_risk_score", ta.get("cnn_max_risk_score"))
+        fm.setdefault("residual_ml_max_risk_score", ta.get("residual_ml_max_risk_score"))
+        fm.setdefault("detector_mode", ta.get("detector_mode"))
+    pp = record.get("payload_preview")
+    bitplane_bytes = _decode_b64_bytes(pp.get("bitplane_preview_base64")) if isinstance(pp, dict) else None
     result = _call_with_supported_kwargs(
         state.scan_store.save_scan,
         {
-            "record": record,
-            "scan_data": record,
             "original_bytes": original_bytes,
             "heatmap_bytes": heatmap_bytes,
             "residual_bytes": residual_bytes,
+            "bitplane_bytes": bitplane_bytes,
+            "filename": record.get("filename") or "",
+            "source_url": record.get("source_url") or "",
+            "source_type": record.get("source_type") or "upload",
+            "risk_score": record.get("risk_score", 0.0),
+            "risk_level": record.get("risk_level"),
+            "family": str(record.get("predicted_family") or "Clean"),
+            "predicted_class": str(record.get("predicted_family") or "Clean"),
+            "class_probs": record.get("class_probs") or {},
+            "forensic_metrics": fm,
+            "payload_preview": pp,
+            "sha256": record.get("sha256"),
+            "width": record.get("image_width"),
+            "height": record.get("image_height"),
+            "recommended_command": record.get("extractor_recommendation") or "",
         },
     )
     if isinstance(result, dict):
@@ -1305,6 +1329,90 @@ async def delete_all_scans() -> dict[str, Any]:
         deleted = state.scan_store.clear()
 
     return {"deleted": deleted if isinstance(deleted, int) else None, "status": "ok"}
+
+
+
+@app.get("/artifacts/metrics.json")
+@app.get("/api/benchmarks")
+async def get_dashboard_metrics_json() -> Any:
+    """Adapt /api/metrics CSVs into the schema expected by dashboard_html.py."""
+    raw = await get_metrics()
+    gap_rows = raw.get("gap_benchmark") or []
+    tex_rows = raw.get("texture_auc") or []
+    csm_rows = raw.get("csm_qf") or []
+
+    def _num(r, *keys):
+        for k in keys:
+            v = r.get(k)
+            if v not in (None, ""):
+                return v
+        return None
+
+    psnr_map = {
+        "0.4 bpp": ("High Payload", "0.40 bpp", "50-55 dB", "Baseline adaptive stego"),
+        "0.2 bpp": ("Medium Payload", "0.20 bpp", "54-59 dB", "Transitional regime"),
+        "0.1 bpp": ("PSNR Trap (Low)", "0.10 bpp", "59-64 dB", "Imperceptible pixel delta"),
+        "0.05 bpp": ("PSNR Trap (Ultra-Low)", "0.05 bpp", "64-70 dB", "Requires Tiled Hybrid Ensemble"),
+        "LSB": ("Sequential LSB", "LSB", "45-55 dB", "Classical spatial embedding"),
+        "SSB-4": ("Multi-Bit SSB-4", "SSB-4", "40-52 dB", "Bit-plane 3 embedding"),
+    }
+    gap4 = []
+    for r in gap_rows:
+        reg = str(r.get("regime") or r.get("scope") or "")
+        if r.get("scope") == "per_regime" or reg in psnr_map:
+            name, setting, prange, note = psnr_map.get(reg, (reg, reg, "—", str(r.get("split") or "")))
+            if _num(r, "mean_psnr") is not None:
+                prange = f"{float(r['mean_psnr']):.1f} dB"
+            gap4.append({
+                "regime": name,
+                "setting": setting,
+                "psnr": prange,
+                "cnn": _num(r, "effnet_b2_weighted_auc", "effnet_b2_roc_auc"),
+                "kvml": _num(r, "kv_residual_ml_weighted_auc", "kv_residual_ml_roc_auc"),
+                "tiled": _num(r, "tiled_ensemble_weighted_auc", "tiled_ensemble_roc_auc"),
+                "notes": note,
+            })
+
+    gap2 = []
+    for r in tex_rows:
+        gap2.append({
+            "tier": str(r.get("texture_tier") or r.get("tier") or "—"),
+            "share": str(r.get("n_total") or r.get("sample_share") or "—"),
+            "cnn": _num(r, "effnet_b2_weighted_auc", "effnet_b2_roc_auc"),
+            "kvml": _num(r, "kv_residual_ml_weighted_auc", "kv_residual_ml_roc_auc"),
+            "tiled": _num(r, "tiled_ensemble_weighted_auc", "tiled_ensemble_roc_auc"),
+            "acc": _num(r, "tiled_ensemble_family_accuracy", "effnet_b2_family_accuracy"),
+            "notes": str(r.get("regime") or ""),
+        })
+
+    gap5_jpeg, gap5_alaska2 = [], []
+    for r in csm_rows:
+        cond = str(r.get("regime") or r.get("condition") or r.get("jpeg_qf") or "")
+        row_obj = {
+            "qf": cond,
+            "split": cond,
+            "condition": str(r.get("split") or "JPEG stress test"),
+            "domain": "OOD" if "alaska" in cond.lower() or r.get("split") == "ood_test" else "JPEG",
+            "cnn": _num(r, "effnet_b2_weighted_auc", "effnet_b2_roc_auc"),
+            "kvml": _num(r, "kv_residual_ml_weighted_auc", "kv_residual_ml_roc_auc"),
+            "tiled": _num(r, "tiled_ensemble_weighted_auc", "tiled_ensemble_roc_auc"),
+            "delta": str(r.get("gap_tiled_vs_effnet") or "—"),
+            "acc": _num(r, "tiled_ensemble_family_accuracy"),
+            "fpr": _num(r, "fpr_at_95_tpr"),
+            "notes": f"n={r.get('n_total', '—')}",
+        }
+        if "alaska" in cond.lower() or r.get("split") == "ood_test":
+            gap5_alaska2.append(row_obj)
+        else:
+            gap5_jpeg.append(row_obj)
+
+    return _to_json_safe({
+        "gap4": gap4,
+        "gap2": gap2,
+        "gap5_jpeg": gap5_jpeg,
+        "gap5_alaska2": gap5_alaska2,
+        "raw": raw,
+    })
 
 
 @app.get("/api/metrics")

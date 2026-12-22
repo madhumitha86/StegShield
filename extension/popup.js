@@ -664,12 +664,19 @@
     if (typeof rawPayload === "string") {
       payloadText = rawPayload;
     } else if (rawPayload && typeof rawPayload === "object") {
-      payloadText = String(rawPayload.preview ?? rawPayload.text ?? rawPayload.snippet ?? "");
+      payloadText = String(
+        rawPayload.preview_text ||
+        rawPayload.preview ||
+        rawPayload.text ||
+        rawPayload.snippet ||
+        rawPayload.note ||
+        ""
+      );
     }
 
     const payloadBytes =
-      result?.payload_bytes ?? result?.payload_length ?? result?.payload?.byte_length;
-    const payloadMethod = result?.payload_method ?? result?.payload?.method;
+      result?.payload_bytes ?? result?.payload_length ?? rawPayload?.char_length ?? result?.payload?.byte_length;
+    const payloadMethod = result?.payload_method ?? rawPayload?.method ?? result?.payload?.method;
     const metaBits = [];
     if (payloadMethod) metaBits.push(String(payloadMethod));
     if (typeof payloadBytes === "number" && payloadBytes > 0) metaBits.push(`${payloadBytes} B`);
@@ -725,8 +732,9 @@
 
     // Recommended Forensic Command
     const cmdPick = pickFirst(
-      [result, result?.remediation, result?.forensics],
+      [result, result?.extractor_recommendation, result?.remediation, result?.forensics],
       [
+        "extractor_recommendation",
         "recommended_command",
         "forensic_command",
         "recommended_forensic_command",
@@ -735,8 +743,24 @@
         "command",
       ]
     );
-    activeCommandText = cmdPick ? String(cmdPick.value).trim() : "";
-    els.forensicCommand.textContent = activeCommandText || "No forensic command suggested.";
+    const rawCmd = cmdPick ? cmdPick.value : null;
+    let suppressedReason = "";
+    if (rawCmd && typeof rawCmd === "object") {
+      if (rawCmd.suppressed) {
+        activeCommandText = "";
+        suppressedReason = rawCmd.reason ? String(rawCmd.reason).trim() : "";
+      } else {
+        activeCommandText = String(
+          rawCmd.command ||
+          rawCmd.cli_command ||
+          (Array.isArray(rawCmd.commands) ? rawCmd.commands.join(" && ") : "")
+        ).trim();
+      }
+    } else {
+      activeCommandText = rawCmd ? String(rawCmd).trim() : "";
+    }
+    els.forensicCommand.textContent =
+      activeCommandText || suppressedReason || "No forensic command suggested.";
     els.forensicCommand.classList.toggle("is-empty", !activeCommandText);
     els.copyCommandBtn.disabled = !activeCommandText;
 

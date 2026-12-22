@@ -168,6 +168,7 @@ def _try_load_project_model(
 ) -> Optional[EfficientNetB2Bundle]:
     """Try loading EfficientNet-B2 via an existing StegShield model module if present."""
     candidate_modules = (
+        "models.efficientnet_stego",
         "models.efficientnet_b2",
         "models.efficientnet",
         "models.effnet",
@@ -177,6 +178,7 @@ def _try_load_project_model(
         "training.model",
     )
     loader_names = (
+        "load_checkpoint",
         "load_efficientnet_b2",
         "load_effnet_b2",
         "load_model",
@@ -208,9 +210,17 @@ def _try_load_project_model(
                 model = res
             if hasattr(model, "eval") and hasattr(model, "to"):
                 model = model.to(device).eval()
+                fams = ["Clean", "Sequential LSB", "Multi-Bit SSB", "Adaptive S-UNIWARD"]
+                try:
+                    import config as _cfg
+                    if hasattr(_cfg, "CLASS_NAMES") and isinstance(_cfg.CLASS_NAMES, dict):
+                        fams = [str(_cfg.CLASS_NAMES[k]) for k in sorted(_cfg.CLASS_NAMES)]
+                except Exception:
+                    pass
                 return EfficientNetB2Bundle(
                     model=model,
                     device=device,
+                    family_names=fams,
                     checkpoint_path=checkpoint_path,
                 )
     return None
@@ -439,7 +449,7 @@ def _decode_model_outputs(
     family_logits = None
 
     if isinstance(outputs, dict):
-        for k in ("binary_logits", "stego_logits", "logits"):
+        for k in ("binary_logit", "binary_logits", "stego_logits", "logits"):
             if k in outputs and outputs[k] is not None:
                 binary_logits = outputs[k]
                 break

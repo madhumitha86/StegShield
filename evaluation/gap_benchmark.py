@@ -609,6 +609,11 @@ def score_all_four_detectors(
         "cnn_model": effnet_bundle.model,
         "kv_model": kv_detector.model,
         "ml_model": kv_detector.model,
+        "residual_bundle": (
+            "artifacts/residual_ml_model.joblib"
+            if Path("artifacts/residual_ml_model.joblib").exists()
+            else kv_detector.model
+        ),
         "device": effnet_bundle.device,
     }
     tiled_scores = np.empty(len(images_rgb), dtype=np.float64)

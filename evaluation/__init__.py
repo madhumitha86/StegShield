@@ -706,8 +706,8 @@ def _extract_tiled_score_and_family(result: Any) -> Tuple[float, Optional[str]]:
             "family",
             "stego_family",
             "dominant_family",
-            "predicted_class",
             "class_name",
+            "predicted_class",
             "algorithm",
             "method",
         )

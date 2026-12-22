@@ -68,7 +68,7 @@ def _build_optional_tile_kwargs(
     accepts_model = any(
         k in params for k in ("model", "effnet_model", "cnn_model")
     )
-    wants_preload = checkpoint_path is not None and accepts_model
+    wants_preload = accepts_model
 
     # Also preload if one of the model parameters is required (no default value)
     if not wants_preload:
@@ -82,14 +82,19 @@ def _build_optional_tile_kwargs(
 
     try:
         from evaluation.evaluate import load_efficientnet_b2
+        import config as _cfg
 
         bundle = load_efficientnet_b2(checkpoint_path=checkpoint_path, device=device)
-        return {
+        out_kw = {
             "model": bundle.model,
             "effnet_model": bundle.model,
             "cnn_model": bundle.model,
             "device": bundle.device,
         }
+        res_path = getattr(_cfg, "RESIDUAL_ML_MODEL_PATH", Path("artifacts/residual_ml_model.joblib"))
+        if Path(res_path).exists():
+            out_kw["residual_bundle"] = str(res_path)
+        return out_kw
     except Exception as exc:
         if checkpoint_path is not None:
             raise
