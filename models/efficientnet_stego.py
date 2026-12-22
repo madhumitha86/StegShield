@@ -451,3 +451,5 @@ __all__ = [
     "predict_batch",
     "load_checkpoint",
 ]
+
+EfficientNetStego = EfficientNetB2Stego

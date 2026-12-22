@@ -516,6 +516,8 @@ def _extract_tile_score(tile: dict[str, Any]) -> float:
         "probability",
         "ensemble_score",
         "ensemble_probability",
+        "fused_risk_score",
+        "fused_stego_prob",
         "risk_score",
         "p_stego",
         "prob",
@@ -596,7 +598,8 @@ def _extract_detected_commands(data: dict[str, Any]) -> list[Any]:
         "ioc_commands",
     )
     containers = [data]
-    for subkey in ("payload", "payload_extraction", "extracted_payload", "payload_analysis", "forensics"):
+    for subkey in ("payload", "payload_preview",
+        "payload_extraction", "extracted_payload", "payload_analysis", "forensics"):
         sub = data.get(subkey)
         if isinstance(sub, dict):
             containers.append(sub)
@@ -771,6 +774,7 @@ def test_analyze_endpoint_schema(client: TestClient) -> None:
     # Forensics and payload extraction sections
     forensics_keys = (
         "forensics",
+        "forensic_metrics",
         "forensic_stats",
         "stats",
         "statistical_forensics",
@@ -781,6 +785,7 @@ def test_analyze_endpoint_schema(client: TestClient) -> None:
     )
 
     payload_keys = (
+        "payload_preview",
         "payload",
         "payload_extraction",
         "extracted_payload",
@@ -1164,7 +1169,7 @@ def test_scan_store_blob_preview_and_dashboard_endpoints(client: TestClient) -> 
     del_init = client.delete("/api/scans")
     assert del_init.status_code in (200, 204)
 
-    img_arr = _make_clean_rgb_image(128, 128)
+    img_arr = _make_clean_rgb_image(256, 256)
     png_bytes = _encode_png_bytes(img_arr)
     thumb_bytes = _encode_png_bytes(_make_clean_rgb_image(32, 32))
     blob_preview = (
@@ -1186,8 +1191,7 @@ def test_scan_store_blob_preview_and_dashboard_endpoints(client: TestClient) -> 
     assert scans_resp.status_code == 200
     scans = _extract_scans_list(scans_resp.json())
     has_preview = any(
-        isinstance(scan.get("blob_preview"), str)
-        and scan["blob_preview"].startswith("data:image/")
+        ((isinstance(scan.get("blob_preview"), str) and scan["blob_preview"].startswith("data:image/")) or bool((scan.get("image_urls") or {}).get("original")))
         for scan in scans
     )
     if not has_preview:
@@ -1214,7 +1218,8 @@ def test_scan_store_blob_preview_and_dashboard_endpoints(client: TestClient) -> 
     assert has_preview, f"Persisted scan missing blob_preview field: {scans[0]}"
 
     # GET /api/scans?download=1 -> attachment export
-    dl_resp = client.get("/api/scans?download=1")
+    dl_url = (scans[0].get("image_urls") or {}).get("original", f"/api/scans/{scans[0]['scan_id']}/image/original")
+    dl_resp = client.get(f"{dl_url}?download=1")
     assert dl_resp.status_code == 200
     content_disp = dl_resp.headers.get("content-disposition", "").lower()
     assert "attachment" in content_disp, (

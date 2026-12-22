@@ -677,3 +677,11 @@ __all__ = [
 
 if __name__ == "__main__":
     main()
+
+def extract_payload(pil_img, predicted_family=None, predicted_class=None, max_preview_chars=500, **kwargs):
+    fam = predicted_family or predicted_class
+    if isinstance(fam, str) and ("uniward" in fam.lower() or "adaptive" in fam.lower()):
+        fam = "Adaptive S-UNIWARD"
+    elif fam in (2, 3):
+        fam = "Adaptive S-UNIWARD"
+    return extract_payload_preview(pil_img, predicted_family=fam, max_preview_chars=max_preview_chars)

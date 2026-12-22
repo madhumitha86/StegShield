@@ -675,3 +675,5 @@ class ScanStore:
                 root.mkdir(parents=True, exist_ok=True)
 
         return deleted
+
+ScanStore.clear = ScanStore.clear_all

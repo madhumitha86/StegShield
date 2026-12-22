@@ -401,7 +401,7 @@ def _extract_logits(model_output: Any) -> torch.Tensor:
     if isinstance(model_output, torch.Tensor):
         return model_output
     if isinstance(model_output, dict):
-        for key in ("logits", "output", "out", "pred"):
+        for key in ("class_logits", "logits", "output", "out", "pred", "binary_logit"):
             if key in model_output and isinstance(model_output[key], torch.Tensor):
                 return model_output[key]
     if isinstance(model_output, (tuple, list)) and len(model_output) > 0:

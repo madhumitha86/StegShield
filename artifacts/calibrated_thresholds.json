@@ -1,0 +1,88 @@
+{
+  "checkpoint_path": "artifacts/efficientnet_b2_stegshield.pth",
+  "calibration_split": "val",
+  "score_name": "stego_prob",
+  "use_tta": false,
+  "medium_risk": 0.6273623108863831,
+  "high_risk": 0.7782683968544006,
+  "medium_risk_percent": 62.736231088638306,
+  "high_risk_percent": 77.82683968544006,
+  "thresholds": {
+    "medium_risk": 0.6273623108863831,
+    "high_risk": 0.7782683968544006
+  },
+  "calibration_details": {
+    "medium_risk": {
+      "method": "tpr_ge_0.85",
+      "target_tpr": 0.85,
+      "threshold": 0.6273623108863831,
+      "tpr": 0.865,
+      "fpr": 0.8555555555555555,
+      "youden_j": 0.009444444444444478
+    },
+    "high_risk": {
+      "method": "fpr_le_0.05",
+      "max_fpr": 0.05,
+      "threshold": 0.7782683968544006,
+      "tpr": 0.055,
+      "fpr": 0.044444444444444446
+    },
+    "youden_optimal": {
+      "threshold": 0.7232753038406372,
+      "tpr": 0.22,
+      "fpr": 0.18888888888888888,
+      "youden_j": 0.031111111111111117
+    },
+    "thresholds_reordered": false
+  },
+  "val_metrics": {
+    "loss": 1.3965717019705937,
+    "binary_loss": 0.6320986353117845,
+    "class_loss": 0.7644730736469401,
+    "weighted_auc": 0.5922222222222221,
+    "roc_auc": 0.5056944444444444,
+    "binary_accuracy": 0.6896551724137931,
+    "class_accuracy": 0.6896551724137931,
+    "num_samples": 290
+  },
+  "per_qf_metrics": {
+    "lossless_unknown": {
+      "bucket_id": 0,
+      "num_samples": 290,
+      "weighted_auc": 0.5922222222222221,
+      "roc_auc": 0.5056944444444444,
+      "binary_accuracy": 0.6896551724137931,
+      "class_accuracy": 0.6896551724137931
+    }
+  },
+  "best_epoch": 2,
+  "num_classes": 4,
+  "class_names": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "image_size": [
+    256,
+    256
+  ],
+  "tiled_ensemble_thresholds": {
+    "medium": 0.74924,
+    "high": 0.74924,
+    "medium_fpr": 0.0,
+    "high_fpr": 0.0,
+    "medium_tpr": 0.0,
+    "high_tpr": 0.0,
+    "target_medium_fpr": 0.12,
+    "max_high_fpr": 0.05,
+    "val_roc_auc": 0.5,
+    "val_weighted_auc": 0.585714,
+    "val_family_accuracy": 0.0,
+    "n_val_total": 120,
+    "n_val_cover": 45,
+    "n_val_stego": 75,
+    "split": "val",
+    "source": "explainability.heatmap.score_image_tiles"
+  }
+}

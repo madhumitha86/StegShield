@@ -667,6 +667,7 @@ def _read_demo_candidates() -> list[dict[str, Any]]:
     manifest_candidates = [
         Path(p)
         for p in (
+            getattr(config, "SPLITS_CSV_PATH", None),
             getattr(config, "DEMO_MANIFEST_PATH", None),
             getattr(config, "TEST_CSV_PATH", None),
             getattr(config, "VAL_CSV_PATH", None),
@@ -1084,10 +1085,10 @@ async def analyze_image(
     predicted_family = str(predicted_family or "Unknown")
 
     heatmap_base64 = _strip_data_url(
-        heatmap_output.get("heatmap_base64") or heatmap_output.get("heatmap_b64")
+        heatmap_output.get("heatmap_base64") or heatmap_output.get("heatmap_data_url") or heatmap_output.get("heatmap_b64")
     )
     residual_map_base64 = _strip_data_url(
-        heatmap_output.get("residual_map_base64") or heatmap_output.get("residual_map_b64")
+        heatmap_output.get("residual_map_base64") or heatmap_output.get("residual_map_data_url") or heatmap_output.get("residual_map_b64")
     )
 
     tile_analysis_raw = heatmap_output.get("tile_analysis")
@@ -1103,6 +1104,7 @@ async def analyze_image(
         forensic_metrics = _call_with_supported_kwargs(
             compute_classical_forensics,
             {
+                "img_rgb": np.asarray(pil_image.convert("RGB")),
                 "image": pil_image,
                 "pil_image": pil_image,
                 "image_bytes": raw_bytes,
@@ -1123,6 +1125,7 @@ async def analyze_image(
             {
                 "image_bytes": raw_bytes,
                 "raw_bytes": raw_bytes,
+                "pil_img": pil_image,
                 "image": pil_image,
                 "pil_image": pil_image,
                 "predicted_family": predicted_family,
@@ -1155,6 +1158,7 @@ async def analyze_image(
             "heatmap_base64": heatmap_base64,
             "scan_id": None,
             "class_probs": class_probs,
+        "class_probabilities": class_probs,
             "forensic_metrics": forensic_metrics,
             "payload_preview": payload_preview,
             "residual_map_base64": residual_map_base64,
@@ -1305,15 +1309,33 @@ async def delete_all_scans() -> dict[str, Any]:
 
 @app.get("/api/metrics")
 async def get_metrics() -> Any:
-    """Return evaluation / benchmark metrics JSON artifact."""
-    metrics_path = _resolve_metrics_path()
-    if metrics_path is None:
-        raise HTTPException(status_code=404, detail="Metrics artifact not found.")
-    try:
-        data = json.loads(metrics_path.read_text(encoding="utf-8"))
-        return _to_json_safe(data)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to read metrics: {exc}") from exc
+    """Return evaluation / benchmark CSVs and calibrated thresholds as JSON."""
+    def _read_csv_rows(path: Path) -> list[dict[str, Any]]:
+        if not path.exists():
+            return []
+        with path.open("r", encoding="utf-8", newline="") as f:
+            rows = []
+            for row in csv.DictReader(f):
+                parsed = {}
+                for k, v in row.items():
+                    try:
+                        parsed[k] = float(v) if v not in ("", None) else None
+                    except (ValueError, TypeError):
+                        parsed[k] = v
+                rows.append(parsed)
+            return rows
+
+    art = config.ARTIFACTS_DIR
+    thresholds = {}
+    if config.CALIBRATED_THRESHOLDS_PATH.exists():
+        thresholds = json.loads(config.CALIBRATED_THRESHOLDS_PATH.read_text(encoding="utf-8"))
+    return _to_json_safe({
+        "eval_report": _read_csv_rows(art / "eval_report.csv"),
+        "gap_benchmark": _read_csv_rows(art / "gap_benchmark_report.csv"),
+        "texture_auc": _read_csv_rows(art / "texture_auc_report.csv"),
+        "csm_qf": _read_csv_rows(art / "csm_qf_report.csv"),
+        "calibrated_thresholds": thresholds,
+    })
 
 
 @app.get("/artifacts/plot/{name}")
@@ -1973,3 +1995,19 @@ async def index_page() -> HTMLResponse:
 </html>
 """
     return HTMLResponse(content=html)
+
+@app.get("/demo/gallery")
+async def get_demo_gallery() -> dict[str, Any]:
+    samples = _load_demo_samples()
+    items = [
+        {
+            "index": i,
+            "url": f"/demo/image/{i}",
+            "class_name": s.get("class_name", ""),
+            "label": s.get("label", 0),
+            "source_dataset": s.get("source_dataset", ""),
+            "filename": Path(str(s.get("image_path", ""))).name,
+        }
+        for i, s in enumerate(samples)
+    ]
+    return {"count": len(items), "images": items, "samples": items}

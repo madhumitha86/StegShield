@@ -745,3 +745,6 @@ __all__ = [
     "extract_kv_residual_features",
     "compute_classical_forensics",
 ]
+
+extract_kv_features = extract_kv_residual_features
+compute_classical_stats = compute_classical_forensics

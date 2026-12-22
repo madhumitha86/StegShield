@@ -279,13 +279,14 @@ def load_efficientnet_b2(
     state_dict, meta = _extract_state_dict_and_meta(raw_ckpt)
     state_dict = _strip_prefix(state_dict, "module.")
 
-    resolved_img_size = int(
+    _raw_sz = (
         img_size
         or meta.get("img_size")
         or meta.get("image_size")
         or meta.get("input_size")
         or 256
     )
+    resolved_img_size = int(_raw_sz[0] if isinstance(_raw_sz, (list, tuple)) else _raw_sz)
 
     family_names: List[str] = []
     for k in ("family_names", "class_names", "families"):

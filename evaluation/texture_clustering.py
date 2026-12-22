@@ -234,11 +234,13 @@ def assign_texture_clusters(
                 out[canon] = out[actual]
 
     X_raw = out[feat_cols].apply(pd.to_numeric, errors="coerce").to_numpy(dtype=np.float64)
+    X_raw = np.array(X_raw, dtype=np.float64, copy=True)
     # Replace any isolated NaNs with column medians so KMeans never fails
     for j in range(X_raw.shape[1]):
         col_vals = X_raw[:, j]
         finite_mask = np.isfinite(col_vals)
         fill_val = float(np.median(col_vals[finite_mask])) if np.any(finite_mask) else 0.0
+        col_vals = col_vals.copy()
         col_vals[~finite_mask] = fill_val
         X_raw[:, j] = col_vals
 

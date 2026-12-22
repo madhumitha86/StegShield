@@ -843,7 +843,7 @@ def invoke_score_image_tiles(
         last_err: Optional[Exception] = None
         for candidate in attempts:
             try:
-                raw = score_fn(candidate, **filtered_kwargs)
+                raw = score_fn(image=candidate, **filtered_kwargs) if "image" in inspect.signature(score_fn).parameters else score_fn(candidate, **filtered_kwargs)
                 sc, fam = _extract_tiled_score_and_family(raw)
                 return sc, fam, raw
             except (TypeError, AttributeError, ValueError) as exc:
