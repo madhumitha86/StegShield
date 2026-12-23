@@ -30,3 +30,13 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+
+# Keep curated demo gallery samples
+!demo_samples/
+!demo_samples/**
+!artifacts/demo_manifest.json
+
+# Keep curated demo gallery samples
+!demo_samples/
+!demo_samples/**
+!artifacts/demo_manifest.json

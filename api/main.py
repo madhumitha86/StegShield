@@ -759,7 +759,7 @@ def _read_demo_candidates() -> list[dict[str, Any]]:
     return records
 
 
-def _load_demo_samples(per_class: int = 2) -> list[dict[str, Any]]:
+def _load_demo_samples(per_class: int = 5) -> list[dict[str, Any]]:
     """Select balanced demo samples by round-robinning across distinct source_dataset values per class.
 
     For Class 0 (Clean), specifically prefers:
@@ -908,7 +908,7 @@ async def lifespan(_app: FastAPI):
     logger.info("Active calibrated thresholds (%s): %s", state.thresholds_source, state.thresholds)
 
     state.scan_store = _init_scan_store()
-    state.demo_samples = _load_demo_samples(per_class=2)
+    state.demo_samples = _load_demo_samples(per_class=5)
     logger.info("Demo gallery loaded with %d sample(s).", len(state.demo_samples))
 
     try:
@@ -1493,7 +1493,7 @@ async def download_extension_zip() -> Response:
 async def get_demo_image(idx: int) -> Response:
     """Serve demo sample bytes (raw PNG/JPEG, lossless PNG conversion for PGM)."""
     if not state.demo_samples:
-        state.demo_samples = _load_demo_samples(per_class=2)
+        state.demo_samples = _load_demo_samples(per_class=5)
 
     if idx < 0 or idx >= len(state.demo_samples):
         raise HTTPException(status_code=404, detail=f"Demo image index {idx} out of range.")
@@ -1519,7 +1519,7 @@ async def get_demo_image(idx: int) -> Response:
 async def demo_gallery_page() -> HTMLResponse:
     """Interactive Demo Gallery featuring balanced dataset samples and local image picker."""
     if not state.demo_samples:
-        state.demo_samples = _load_demo_samples(per_class=2)
+        state.demo_samples = _load_demo_samples(per_class=5)
 
     public_samples = [
         {
@@ -2112,9 +2112,9 @@ async def get_demo_gallery() -> dict[str, Any]:
             "index": i,
             "url": f"/demo/image/{i}",
             "class_name": s.get("class_name", ""),
-            "label": s.get("label", 0),
+            "label": s.get("class_id", s.get("label", 0)),
             "source_dataset": s.get("source_dataset", ""),
-            "filename": Path(str(s.get("image_path", ""))).name,
+            "filename": s.get("filename") or Path(str(s.get("path", s.get("image_path", "")))).name,
         }
         for i, s in enumerate(samples)
     ]

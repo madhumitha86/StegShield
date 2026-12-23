@@ -1,0 +1,112 @@
+{
+  "samples": [
+    {
+      "path": "demo_samples/stegoimages_clean_05509.png",
+      "class_id": 0,
+      "class_name": "Clean",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/stegoimages_clean_04564.png",
+      "class_id": 0,
+      "class_name": "Clean",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/stegoimages_clean_04865.png",
+      "class_id": 0,
+      "class_name": "Clean",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/bossbase_clean_8006.png",
+      "class_id": 0,
+      "class_name": "Clean",
+      "source_dataset": "bossbase_s_uniward"
+    },
+    {
+      "path": "demo_samples/bossbase_clean_9814.png",
+      "class_id": 0,
+      "class_name": "Clean",
+      "source_dataset": "bossbase_s_uniward"
+    },
+    {
+      "path": "demo_samples/stegoimages_stego_image_04536_ps_0.png",
+      "class_id": 1,
+      "class_name": "Sequential LSB",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/stegoimages_stego_image_05479_ps_0.png",
+      "class_id": 1,
+      "class_name": "Sequential LSB",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/stegoimages_stego_image_05772_url_0.png",
+      "class_id": 1,
+      "class_name": "Sequential LSB",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/stegoimages_stego_image_05929_js_1.png",
+      "class_id": 1,
+      "class_name": "Sequential LSB",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/stegoimages_stego_image_04798_html_1.png",
+      "class_id": 1,
+      "class_name": "Sequential LSB",
+      "source_dataset": "stego_images_dataset"
+    },
+    {
+      "path": "demo_samples/digistego_ssb4_1511.png",
+      "class_id": 2,
+      "class_name": "Multi-Bit SSB",
+      "source_dataset": "digital_steganography"
+    },
+    {
+      "path": "demo_samples/digistego_ssb4_2985.png",
+      "class_id": 2,
+      "class_name": "Multi-Bit SSB",
+      "source_dataset": "digital_steganography"
+    },
+    {
+      "path": "demo_samples/digistego_ssb4_1974.png",
+      "class_id": 2,
+      "class_name": "Multi-Bit SSB",
+      "source_dataset": "digital_steganography"
+    },
+    {
+      "path": "demo_samples/digistego_ssb4_923.png",
+      "class_id": 2,
+      "class_name": "Multi-Bit SSB",
+      "source_dataset": "digital_steganography"
+    },
+    {
+      "path": "demo_samples/bossbase_suni_02_4890.png",
+      "class_id": 3,
+      "class_name": "Adaptive S-UNIWARD",
+      "source_dataset": "bossbase_s_uniward"
+    },
+    {
+      "path": "demo_samples/bossbase_suni_02_2505.png",
+      "class_id": 3,
+      "class_name": "Adaptive S-UNIWARD",
+      "source_dataset": "bossbase_s_uniward"
+    },
+    {
+      "path": "demo_samples/bossbase_suni_04_4890.png",
+      "class_id": 3,
+      "class_name": "Adaptive S-UNIWARD",
+      "source_dataset": "bossbase_s_uniward"
+    },
+    {
+      "path": "demo_samples/bossbase_suni_04_2928.png",
+      "class_id": 3,
+      "class_name": "Adaptive S-UNIWARD",
+      "source_dataset": "bossbase_s_uniward"
+    }
+  ]
+}
