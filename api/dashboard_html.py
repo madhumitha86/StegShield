@@ -1686,7 +1686,7 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         </svg>
         <div>
           <h3>Robustness Under Compression &amp; Cover-Source Mismatch (CSM)</h3>
-          <p>Real-world images routinely pass through JPEG recompression pipelines (QF 75 / 90 / 95) and originate from unseen camera/ISP distributions. The tables below track stress-test stability under lossy JPEG recompression and out-of-distribution generalization on ALASKA2 for the <strong>Tiled Hybrid Ensemble</strong>.</p>
+          <p>Real-world images routinely pass through lossy JPEG recompression pipelines (QF 75 / 90 / 95) that erode subtle spatial pixel residuals. The table below tracks stress-test stability across JPEG quality factors for the <strong>Tiled Hybrid Ensemble</strong>.</p>
         </div>
       </div>
 
@@ -1709,29 +1709,6 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
               </tr>
             </thead>
             <tbody id="gap5-jpeg-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="section-card">
-        <div class="section-header">
-          <h3>ALASKA2 Out-of-Distribution (OOD) Evaluation</h3>
-          <span id="gap5-ood-status">Awaiting <span class="mono">/artifacts/metrics.json</span></span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ALASKA2 Split / Algorithm</th>
-                <th>Domain</th>
-                <th>Global CNN AUC</th>
-                <th>KV-ML AUC</th>
-                <th class="highlight-col">Tiled Ensemble wAUC</th>
-                <th>FPR @ 95% TPR</th>
-                <th>Notes</th>
-              </tr>
-            </thead>
-            <tbody id="gap5-ood-tbody"></tbody>
           </table>
         </div>
         <div class="table-note">
@@ -2208,13 +2185,6 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         { qf: "QF 75", condition: "Aggressive social recompression", cnn: null, kvml: null, tiled: null, delta: null, acc: null },
       ];
 
-      const DEFAULT_GAP5_OOD_ROWS = [
-        { split: "ALASKA2 Cover vs Combined", domain: "OOD (Unseen ISP)", cnn: null, kvml: null, tiled: null, fpr: null, notes: "Cross-dataset transfer" },
-        { split: "ALASKA2 JMiPOD", domain: "OOD JPEG", cnn: null, kvml: null, tiled: null, fpr: null, notes: "Unseen JPEG stego" },
-        { split: "ALASKA2 JUNIWARD", domain: "OOD JPEG", cnn: null, kvml: null, tiled: null, fpr: null, notes: "Content-adaptive JPEG" },
-        { split: "ALASKA2 UERD", domain: "OOD JPEG", cnn: null, kvml: null, tiled: null, fpr: null, notes: "Uniform embedding distortion" },
-      ];
-
       function fmtScore(val) {
         if (val === null || val === undefined || val === "") return "—";
         const n = Number(val);
@@ -2265,25 +2235,10 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           </tr>
         `).join("");
 
-        const g5o = (data && (data.gap5_alaska2 || data.alaska2 || (data.gap5 && data.gap5.alaska2))) || null;
-        const g5oRows = Array.isArray(g5o) && g5o.length ? g5o : DEFAULT_GAP5_OOD_ROWS;
-        el("gap5-ood-tbody").innerHTML = g5oRows.map((r) => `
-          <tr>
-            <td><strong>${escapeHtml(r.split || r.name || "—")}</strong></td>
-            <td><span class="badge badge-neutral">${escapeHtml(r.domain || "OOD")}</span></td>
-            <td class="mono">${fmtScore(r.cnn ?? r.global_cnn_auc)}</td>
-            <td class="mono">${fmtScore(r.kvml ?? r.kv_ml_auc)}</td>
-            <td class="mono highlight-col">${fmtScore(r.tiled ?? r.tiled_ensemble_wauc)}</td>
-            <td class="mono">${fmtScore(r.fpr ?? r.fpr95)}</td>
-            <td style="color:var(--text-secondary);">${escapeHtml(r.notes || "—")}</td>
-          </tr>
-        `).join("");
-
         if (data) {
           el("gap4-data-status").textContent = "Live evaluation data loaded";
           el("gap2-data-status").textContent = "Live evaluation data loaded";
           el("gap5-jpeg-status").textContent = "Live evaluation data loaded";
-          el("gap5-ood-status").textContent = "Live evaluation data loaded";
         }
       }
 
