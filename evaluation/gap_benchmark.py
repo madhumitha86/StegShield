@@ -1139,9 +1139,9 @@ def run_gap_benchmark(
         ood_df = ood_df.sample(n=max_samples_per_split, random_state=42).reset_index(drop=True)
 
     # Attach PSNR & SSIM (direct cover pair or sibling imageData*.csv)
-    test_df = attach_psnr_ssim_metrics(test_df, manifest_dir=manifest_dir)
+    test_df = attach_psnr_ssim_metrics(test_df, manifest_dir=manifest_dir, full_manifest=manifest)
     if not ood_df.empty:
-        ood_df = attach_psnr_ssim_metrics(ood_df, manifest_dir=manifest_dir)
+        ood_df = attach_psnr_ssim_metrics(ood_df, manifest_dir=manifest_dir, full_manifest=manifest)
         inferred_ood_qf = [
             float(q) if pd.notna(q) else (float(est) if (est := estimate_jpeg_qf(fp)) is not None else float("nan"))
             for q, fp in zip(ood_df["qf"], ood_df["filepath"])

@@ -59,7 +59,11 @@ LOGGER = logging.getLogger("stegshield.evaluation.evaluate")
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 _IMAGE_EXTENSIONS = (".png", ".bmp", ".pgm", ".tif", ".tiff", ".jpg", ".jpeg", ".webp")
-_COVER_DIR_CANDIDATES = ("Cover", "cover", "covers", "Covers", "clean", "Clean", "original", "Original")
+_COVER_DIR_CANDIDATES = (
+    "Cover", "cover", "covers", "Covers",
+    "clean", "Clean", "original", "Original",
+    "BOSSbase_256", "bossbase_256",
+)
 
 
 @dataclass
@@ -666,9 +670,9 @@ def _find_matching_cover_file(stego_path: Path, explicit_cover: str = "") -> Opt
     parent = stego_path.parent
     grandparent = parent.parent
     stem = stego_path.stem
-    # Strip common stego suffixes such as `_stego`, `_lsb`, `_ssb4`, `_0.2`, `_0.4`
+    # Strip common stego suffixes such as `_stego`, `_lsb`, `_ssb4`, `_0.2`, `_0.4`, `_SUNI_2`, `_SUNI_4`
     cleaned_stem = re.sub(
-        r"(?:[_-]?(?:stego|lsb|ssb[-_]?4|0?\.[24](?:bpp)?|jmipod|juniward|uerd|wow|suniward))+$",
+        r"(?:[_-]?(?:stego|lsb|ssb[-_]?4|0?\.[24](?:bpp)?|jmipod|juniward|uerd|wow|suniward|suni[-_]?\d+))+$",
         "",
         stem,
         flags=re.IGNORECASE,
@@ -676,14 +680,24 @@ def _find_matching_cover_file(stego_path: Path, explicit_cover: str = "") -> Opt
     candidate_stems = [stem]
     if cleaned_stem and cleaned_stem != stem:
         candidate_stems.append(cleaned_stem)
+    m_img = re.match(r"^(image_(\d+))_", stem, flags=re.IGNORECASE)
+    if m_img:
+        for s in (m_img.group(1), m_img.group(2)):
+            if s not in candidate_stems:
+                candidate_stems.append(s)
 
     search_dirs: List[Path] = []
     for base in (grandparent, grandparent.parent):
         if base.is_dir():
             for cname in _COVER_DIR_CANDIDATES:
                 cdir = base / cname
-                if cdir.is_dir() and cdir != parent:
+                if cdir.is_dir() and cdir != parent and cdir not in search_dirs:
                     search_dirs.append(cdir)
+            for split_dir in ("train", "val", "test"):
+                for cname in ("clean", "Clean", "cover", "Cover"):
+                    cdir = base / split_dir / cname
+                    if cdir.is_dir() and cdir != parent and cdir not in search_dirs:
+                        search_dirs.append(cdir)
 
     for cdir in search_dirs:
         exact = cdir / stego_path.name
@@ -883,23 +897,77 @@ class _SiblingImageDataIndex:
         return float("nan"), float("nan"), "unavailable"
 
 
+def _clean_meta_str(val: Any) -> str:
+    if val is None:
+        return ""
+    try:
+        if pd.isna(val):
+            return ""
+    except Exception:
+        pass
+    s = str(val).strip()
+    return "" if s.lower() in ("nan", "none", "null") else s
+
+
 def attach_psnr_ssim_metrics(
     df: pd.DataFrame,
     manifest_dir: Optional[Path] = None,
+    full_manifest: Optional[pd.DataFrame] = None,
 ) -> pd.DataFrame:
     """Attach ``psnr``, ``ssim``, and ``psnr_source`` columns to ``df``.
 
     For each stego sample (``label == 1``):
     1. Uses existing finite manifest ``psnr`` / ``ssim`` columns when already populated.
-    2. Computes direct pixel PSNR & SSIM when a matching cover file exists on disk.
+    2. Computes direct pixel PSNR & SSIM when a matching cover file exists via
+       ``full_manifest`` ``(group_id / source_dataset+base_cover_id)`` or disk heuristics.
     3. Falls back to reading sibling ``imageData*.csv`` when no cover file exists.
     """
     out = df.copy()
     has_psnr_col = "psnr" in out.columns
     has_ssim_col = "ssim" in out.columns
 
-    extra_roots = [manifest_dir] if manifest_dir is not None else []
+    extra_roots: List[Path] = []
+    if manifest_dir is not None:
+        extra_roots.append(manifest_dir)
+    data_dir_env = os.getenv("STEGSHIELD_DATA_DIR", "data/published").strip()
+    if data_dir_env:
+        data_root = Path(data_dir_env)
+        extra_roots.append(data_root)
+        if data_root.is_dir():
+            try:
+                for sub in sorted(data_root.iterdir()):
+                    if sub.is_dir():
+                        extra_roots.append(sub)
+                        for split_sub in ("train", "val", "test"):
+                            if (sub / split_sub).is_dir():
+                                extra_roots.append(sub / split_sub)
+            except OSError:
+                pass
     csv_index = _SiblingImageDataIndex(extra_roots=extra_roots)
+
+    ref_df = full_manifest if full_manifest is not None else out
+    cover_by_group: Dict[str, Path] = {}
+    cover_by_ds_id: Dict[Tuple[str, str], Path] = {}
+    if not ref_df.empty and "label" in ref_df.columns:
+        clean_ref = ref_df[ref_df["label"] == 0]
+        for _, crow in clean_ref.iterrows():
+            fp_str = _clean_meta_str(crow.get("filepath")) or _clean_meta_str(crow.get("image_path"))
+            if not fp_str:
+                continue
+            cpath = Path(fp_str)
+            if not cpath.is_file() and manifest_dir is not None:
+                cpath = manifest_dir / fp_str
+            if not cpath.is_file():
+                continue
+            gid = _clean_meta_str(crow.get("group_id"))
+            if gid:
+                cover_by_group.setdefault(gid, cpath)
+            bcid = _clean_meta_str(crow.get("base_cover_id"))
+            if bcid:
+                for ds_col in ("dataset", "source_dataset"):
+                    ds_val = _clean_meta_str(crow.get(ds_col))
+                    if ds_val:
+                        cover_by_ds_id.setdefault((ds_val, bcid), cpath)
 
     psnr_list: List[float] = []
     ssim_list: List[float] = []
@@ -921,7 +989,19 @@ def attach_psnr_ssim_metrics(
             continue
 
         stego_path = Path(str(row["filepath"]))
-        explicit_cover = str(row.get("cover_path", "") or "").strip()
+        explicit_cover = _clean_meta_str(row.get("cover_path"))
+        if not explicit_cover:
+            gid = _clean_meta_str(row.get("group_id"))
+            bcid = _clean_meta_str(row.get("base_cover_id"))
+            matched_cov = cover_by_group.get(gid) if gid else None
+            if matched_cov is None and bcid:
+                for ds_col in ("dataset", "source_dataset"):
+                    ds_val = _clean_meta_str(row.get(ds_col))
+                    if ds_val and (ds_val, bcid) in cover_by_ds_id:
+                        matched_cov = cover_by_ds_id[(ds_val, bcid)]
+                        break
+            if matched_cov is not None:
+                explicit_cover = str(matched_cov)
         cover_file = _find_matching_cover_file(stego_path, explicit_cover=explicit_cover)
 
         if cover_file is not None and stego_path.exists():
@@ -1206,7 +1286,7 @@ def evaluate_efficientnet(
     eval_df["qf"] = inferred_qfs
 
     # Attach PSNR & SSIM (direct cover comparison or sibling imageData*.csv fallback)
-    eval_df = attach_psnr_ssim_metrics(eval_df, manifest_dir=manifest_dir)
+    eval_df = attach_psnr_ssim_metrics(eval_df, manifest_dir=manifest_dir, full_manifest=manifest)
 
     # Load EfficientNet-B2 and run inference
     bundle = load_efficientnet_b2(
