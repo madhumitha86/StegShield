@@ -1980,10 +1980,14 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         if (payload === null || payload === undefined) return "";
         if (typeof payload === "string") return payload.trim();
         if (typeof payload === "object") {
-          for (const key of ["text", "preview", "content", "extracted", "ascii", "raw", "hex"]) {
+          for (const key of ["preview_text", "text", "preview", "content", "extracted", "ascii", "raw", "hex"]) {
             if (typeof payload[key] === "string" && payload[key].trim()) {
               return payload[key].trim();
             }
+          }
+          const st = String(payload.status || "").trim().toLowerCase();
+          if (st || payload.bitplane_preview_base64 !== undefined) {
+            return "";
           }
           try {
             const s = JSON.stringify(payload, null, 2);
@@ -1997,8 +2001,15 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
 
       function hasPayload(scan) {
         if (!scan) return false;
+        const p = scan.payload_preview;
+        if (p && typeof p === "object") {
+          const st = String(p.status || "").trim().toLowerCase();
+          if (["none_found", "unextractable_adaptive", "none", "error"].includes(st) && !extractPayloadText(p)) {
+            return false;
+          }
+        }
         if (scan.has_payload) return true;
-        return extractPayloadText(scan.payload_preview).length > 0;
+        return extractPayloadText(p).length > 0;
       }
 
       function formatTimestamp(iso) {
@@ -2581,9 +2592,11 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           payloadBadge.className = "badge badge-payload";
           payloadBadge.textContent = "Extracted";
         } else {
-          payloadEl.textContent = "No extracted payload available for this capture.";
+          const pObj = (scan.payload_preview && typeof scan.payload_preview === "object") ? scan.payload_preview : null;
+          const pStatus = pObj ? String(pObj.status || "").trim().toLowerCase() : "";
+          payloadEl.textContent = (pObj && pObj.note) ? String(pObj.note) : "No extracted payload available for this capture.";
           payloadBadge.className = "badge badge-neutral";
-          payloadBadge.textContent = "None";
+          payloadBadge.textContent = pStatus === "unextractable_adaptive" ? "Adaptive (Unextractable)" : "None";
         }
 
         const iocTags = extractIocTags(scan, payloadText);

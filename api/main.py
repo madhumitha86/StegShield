@@ -53,7 +53,7 @@ MIN_IMAGE_DIM = int(getattr(config, "MIN_IMAGE_SIZE", 256))
 DEFAULT_BACKBONE = str(getattr(config, "BACKBONE", getattr(config, "MODEL_BACKBONE", "efficientnet_b0")))
 DEFAULT_THRESHOLDS: dict[str, float] = {"med": 0.40, "high": 0.75}
 ALLOWED_PLOT_FILES = frozenset({"psnr_vs_auc.png", "gap_comparison.png"})
-ALLOWED_IMAGE_KINDS = frozenset({"original", "heatmap", "residual"})
+ALLOWED_IMAGE_KINDS = frozenset({"original", "heatmap", "residual", "bitplane"})
 
 CORS_ORIGIN_REGEX = r"^(chrome-extension://.*|https?://(localhost|127\.0\.0\.1)(:\d+)?)$"
 
@@ -1286,7 +1286,7 @@ async def get_scan_image(
     kind: str,
     download: bool = Query(default=False),
 ) -> Response:
-    """Serve persisted original, heatmap, or residual image for a scan."""
+    """Serve persisted original, heatmap, residual, or bitplane image for a scan."""
     kind_norm = kind.strip().lower()
     if kind_norm not in ALLOWED_IMAGE_KINDS:
         raise HTTPException(

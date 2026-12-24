@@ -182,7 +182,11 @@ def _serialize_payload_preview(payload_preview: str | Mapping[str, Any] | Sequen
     if not serialized:
         return "", 0
     if isinstance(payload_preview, Mapping):
-        has_content = any(
+        status = str(payload_preview.get("status") or "").strip().lower()
+        preview_text = str(payload_preview.get("preview_text") or "").strip()
+        if status in {"none_found", "unextractable_adaptive", "none", "error"} and not preview_text:
+            return serialized, 0
+        has_content = bool(preview_text) or any(
             bool(payload_preview.get(k))
             for k in ("text", "preview", "content", "extracted", "raw", "ascii", "hex")
         ) or bool(payload_preview.get("found"))
